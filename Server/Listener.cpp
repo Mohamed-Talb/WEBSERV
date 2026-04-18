@@ -170,7 +170,7 @@ IOState Listener::handleClientRead(Client* client)
         const ServerConfig& selectedConfig = matchConfig(host);
         response = handler.process(request, selectedConfig);
     }
-
+    std::cout << "\n--- SENDING TO BROWSER ---\n" << response.toString() << "\n--------------------------\n";
     client->appendToWriteBuffer(response.toString());
     size_t parsedBytes = request.getConsumedBytes();
     client->clearReadBuffer();
