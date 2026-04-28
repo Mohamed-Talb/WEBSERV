@@ -116,6 +116,10 @@ Location parseLocation(const std::vector<std::string> &tokens, std::vector<std::
     {
         if (*it == "}")
         {
+            if (loc.uploadEnabled == "on" && loc.uploadPath.empty())
+                throw std::runtime_error("upload on requires upload_path");
+            if (loc.uploadEnabled == "off" && !loc.uploadPath.empty())
+                throw std::runtime_error("upload_path set but upload is off");
             ++it;
             return loc;
         }
@@ -161,6 +165,44 @@ Location parseLocation(const std::vector<std::string> &tokens, std::vector<std::
         {
             loc.cgiExt = parseCgiExt(++it, tokens);
             expectSemicolon(it, tokens, "cgi_ext");
+        }
+        else if (key == "redirect")
+        {
+            if (loc.redirectCode != 0)
+                throw std::runtime_error("duplicate redirect directive");
+
+            loc.redirectCode = std::atoi(expect(++it, tokens, "Missing redirect code").c_str());
+
+            if (loc.redirectCode != 301 && loc.redirectCode != 302)
+                throw std::runtime_error("Invalid redirect code");
+
+            loc.redirectTarget = expect(it, tokens, "Missing redirect target");
+
+            if (loc.redirectTarget.empty())
+                throw std::runtime_error("Missing redirect target");
+
+            expectSemicolon(it, tokens, "redirect");
+        }
+        else if (key == "upload")
+        {
+            if (!loc.uploadEnabled.empty())
+                throw std::runtime_error("duplicate upload directive");
+
+            loc.uploadEnabled = expect(++it, tokens, "Missing upload value");
+
+            if (loc.uploadEnabled != "on" && loc.uploadEnabled != "off")
+                throw std::runtime_error("upload must be 'on' or 'off'");
+
+            expectSemicolon(it, tokens, "upload");
+        }
+        else if (key == "upload_path")
+        {
+            if (!loc.uploadPath.empty())
+                throw std::runtime_error("duplicate upload_path directive");
+
+            loc.uploadPath = parseRoot(++it, tokens);
+
+            expectSemicolon(it, tokens, "upload_path");
         }
         else
         {
@@ -297,9 +339,9 @@ std::vector<ServerConfig> parseTokens(std::vector<std::string> tokens)
 }
 
 
-std::vector<ServerConfig> parseConfig()
+std::vector<ServerConfig> parseConfig(std::string configFile)
 {
-    std::vector<std::string> tokens = prepConf("server.conf");
+    std::vector<std::string> tokens = prepConf(configFile);
 	std::vector<ServerConfig> allServers = parseTokens(tokens); 
     return allServers;
 }
